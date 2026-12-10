@@ -41,10 +41,11 @@ function button(text, parent, handler) {
   return element;
 }
 function leaveDetail() {
-  stopVideo?.();
+  const pending = stopVideo?.();
   stopVideo = undefined;
   detail.replaceChildren();
   detail.hidden = true;
+  return pending;
 }
 function clearGrid() {
   observer.disconnect();
@@ -68,7 +69,8 @@ function card(item, kind) {
 }
 async function load(reset = true) {
   const version = ++revision;
-  leaveDetail();
+  await leaveDetail();
+  if (version !== revision) return;
   catalog.hidden = false;
   search.hidden = saved;
   byId('heading').textContent = saved ? 'Mi lista' : 'Biblioteca';
@@ -103,9 +105,20 @@ async function load(reset = true) {
     if (version === revision) message(error.message);
   }
 }
+function resumeAt(progress, duration = progress?.durationSeconds) {
+  const position = progress?.positionSeconds;
+  if (progress?.completed || !Number.isFinite(position) || !Number.isFinite(duration)) return 0;
+  return position > 0 && position < duration - Math.min(30, duration * 0.02) ? position : 0;
+}
+function playbackTime(seconds) {
+  const whole = Math.floor(seconds);
+  const minutes = Math.floor(whole / 60);
+  return `${minutes}:${String(whole % 60).padStart(2, '0')}`;
+}
 async function openTitle(item, kind) {
   const version = ++revision;
-  leaveDetail();
+  await leaveDetail();
+  if (version !== revision) return;
   catalog.hidden = true;
   detail.hidden = false;
   button('Volver', detail, () => load());
@@ -126,10 +139,14 @@ async function openTitle(item, kind) {
     toggle.textContent = favoriteText();
   });
   if (kind === 'movies') {
-    button('Reproducir', actions, async () => {
-      const history = await request('/me/progress');
+    const history = await request('/me/progress');
+    if (version !== revision) return;
+    const progress = history.find(entry => entry.movieId === item.id);
+    const position = resumeAt(progress);
+    button(position ? `Continuar en ${playbackTime(position)}` : 'Reproducir', actions, async () => {
+      const latest = await request('/me/progress');
       if (version === revision) await play(player, 'movies', item,
-        history.find(entry => entry.movieId === item.id));
+        latest.find(entry => entry.movieId === item.id), undefined, false, version);
     }).className = 'primary';
     return;
   }
@@ -154,9 +171,25 @@ async function openTitle(item, kind) {
     list.replaceChildren();
     list.className = 'episodes';
     for (const episode of episodes.filter(entry => entry.seasonId === select.value)) {
-      button(`E${episode.number} · ${episode.title}`, list, () => start(episode));
+      const position = resumeAt(episode);
+      const marker = episode.completed ? ' · Visto' : position ? ` · ${playbackTime(position)}` : '';
+      button(`E${episode.number} · ${episode.title}${marker}`, list, () => start(episode));
     }
     if (!list.children.length) node('p', 'No hay capítulos publicados en esta temporada.', list);
+  }
+  const last = episodes.filter(episode => episode.watchedAt)
+    .sort((a, b) => b.watchedAt.localeCompare(a.watchedAt))[0];
+  if (last) {
+    const position = resumeAt(last);
+    const next = episodes[episodes.indexOf(last) + 1];
+    if (position || ((last.completed || last.positionSeconds > 0) && next)) {
+      const target = position ? last : next;
+      select.value = target.seasonId;
+      button(
+        `Continuar · T${target.seasonNumber} E${target.number}${position ? ` · ${playbackTime(position)}` : ''}`,
+        actions, () => start(target),
+      ).className = 'primary';
+    }
   }
   select.onchange = renderEpisodes;
   renderEpisodes();
@@ -173,18 +206,23 @@ async function play(container, kind, item, progress, next, hasNext, version = re
   const video = node('video', null, container);
   video.controls = true;
   video.playsInline = true;
-  let lastSaved = 0, ready = false;
+  let lastSaved = 0, ready = false, started = false;
+  const viewer = session?.user.id;
   let writes = Promise.resolve();
   const save = () => {
-    if (!ready || !session || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    if (!ready || !started || session?.user.id !== viewer || !Number.isFinite(video.duration) || video.duration <= 0) return;
     const body = { positionSeconds: video.currentTime, durationSeconds: video.duration, completed: video.ended };
-    writes = writes.then(() => request(path + '/progress', { method: 'PUT', body })).catch(() => {});
+    writes = writes.then(() => {
+      if (session?.user.id === viewer) return request(path + '/progress', { method: 'PUT', body, keepalive: true });
+    }).catch(() => {});
   };
   video.onloadedmetadata = () => {
-    const position = progress?.positionSeconds ?? 0;
-    if (!progress?.completed && position > 0 && position < video.duration - 2) video.currentTime = position;
+    const position = resumeAt(progress, video.duration);
+    if (position) video.currentTime = position;
     ready = true;
   };
+  video.onplaying = () => { started = true; };
+  window.addEventListener('pagehide', save);
   video.ontimeupdate = () => {
     if (Date.now() - lastSaved < 15000) return;
     lastSaved = Date.now();
@@ -196,11 +234,13 @@ async function play(container, kind, item, progress, next, hasNext, version = re
   video.src = mediaUrl(source.streamUrl);
   if (hasNext) button('Siguiente capítulo', container, next);
   stopVideo = () => {
+    window.removeEventListener('pagehide', save);
     save();
     ready = false;
     video.pause();
     video.removeAttribute('src');
     video.load();
+    return writes;
   };
   container.scrollIntoView({ block: 'nearest' });
   void video.play().catch(() => {});
@@ -231,7 +271,7 @@ byId('favorites').onclick = () => { saved = true; void load(); };
 byId('more').onclick = () => void load(false);
 byId('logout').onclick = async () => {
   revision++;
-  leaveDetail();
+  await leaveDetail();
   const refreshToken = session?.refreshToken;
   const revoke = request('/auth/logout', { method: 'POST', body: { refreshToken }, retry: false });
   setSession(undefined);
