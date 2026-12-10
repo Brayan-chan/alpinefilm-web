@@ -1,4 +1,5 @@
 import { request, mediaUrl, session, setSession } from './api.js';
+import { createPlayer } from './player.js';
 
 const byId = id => document.getElementById(id);
 const catalog = byId('catalog'), detail = byId('detail'), login = byId('login');
@@ -121,13 +122,14 @@ async function openTitle(item, kind) {
   if (version !== revision) return;
   catalog.hidden = true;
   detail.hidden = false;
-  button('Volver', detail, () => load());
+  button('Volver', detail, () => load()).className = 'back';
   node('h1', item.title, detail);
   node('p', item.description, detail);
   const actions = node('div', null, detail);
   actions.className = 'actions';
   const list = node('div', null, detail);
   const player = node('div', null, detail);
+  player.className = 'player-slot';
   const id = encodeURIComponent(item.id);
   const favorites = await request(kind === 'movies' ? '/me/favorites' : '/me/series-favorites');
   if (version !== revision) return;
@@ -194,6 +196,7 @@ async function openTitle(item, kind) {
   select.onchange = renderEpisodes;
   renderEpisodes();
 }
+
 let playbackRequest = 0;
 async function play(container, kind, item, progress, next, hasNext, version = revision) {
   if (version !== revision) return;
@@ -203,90 +206,17 @@ async function play(container, kind, item, progress, next, hasNext, version = re
   if (version !== revision || ticket !== playbackRequest) return;
   stopVideo?.();
   container.replaceChildren();
-  const shell = node('div', null, container);
-  shell.className = 'player';
-  const video = node('video', null, shell);
-  video.controls = false;
-  video.playsInline = true;
-  buildControls(shell, video, { next, hasNext });
+
+  const ui = createPlayer(container, {
+    title: item.title,
+    subtitle: kind === 'episodes' ? `T${item.seasonNumber} · E${item.number}` : '',
+    onNext: hasNext ? () => next().catch(error => message(error.message)) : null,
+  });
+  const video = ui.video;
+
   let lastSaved = 0, ready = false, started = false;
   const viewer = session?.user.id;
   let writes = Promise.resolve();
-
-  function buildControls(shell, video, { next, hasNext }) {
-    const bar = node('div', null, shell);
-    bar.className = 'controls';
-
-    const mk = (label, text) => {
-      const b = node('button', text, bar);
-      b.type = 'button';
-      b.setAttribute('aria-label', label);
-      return b;
-    };
-
-    const toggle = mk('Reproducir', '▶');
-    const seek = node('input', null, bar);
-    Object.assign(seek, { type: 'range', min: 0, max: 1000, value: 0 });
-    seek.setAttribute('aria-label', 'Progreso');
-    const time = node('span', '0:00', bar);
-    const mute = mk('Silenciar', '🔊');
-    const vol = node('input', null, bar);
-    Object.assign(vol, { type: 'range', min: 0, max: 1, step: 0.05, value: 1 });
-    vol.setAttribute('aria-label', 'Volumen');
-    const speed = node('select', null, bar);
-    [0.75, 1, 1.25, 1.5, 2].forEach(v => {
-      const o = node('option', `${v}x`, speed); o.value = v; o.selected = v === 1;
-    });
-    const fs = mk('Pantalla completa', '⛶');
-    if (hasNext) mk('Siguiente capítulo', '⏭').onclick = next;
-
-    const togglePlay = () => video.paused ? video.play() : video.pause();
-    toggle.onclick = togglePlay;
-    video.onclick = togglePlay;
-    video.addEventListener('play', () => toggle.textContent = '⏸');
-    video.addEventListener('pause', () => toggle.textContent = '▶');
-    video.addEventListener('timeupdate', () => {
-      if (!seeking && video.duration) seek.value = (video.currentTime / video.duration) * 1000;
-      time.textContent = `${playbackTime(video.currentTime)} / ${playbackTime(video.duration || 0)}`;
-    });
-    let seeking = false;
-    seek.oninput = () => { seeking = true; };
-    seek.onchange = () => {
-      video.currentTime = (seek.value / 1000) * video.duration;
-      seeking = false;
-    };
-    vol.oninput = () => { video.volume = vol.value; video.muted = false; };
-    mute.onclick = () => { video.muted = !video.muted; mute.textContent = video.muted ? '🔇' : '🔊'; };
-    speed.onchange = () => { video.playbackRate = Number(speed.value); };
-    fs.onclick = () => document.fullscreenElement ? document.exitFullscreen() : shell.requestFullscreen();
-    if (!document.fullscreenEnabled) fs.hidden = true;
-
-    // Atajos de teclado
-    shell.tabIndex = 0;
-    shell.onkeydown = e => {
-      if (e.target.matches('input, select')) return;
-      const keys = {
-        ' ': togglePlay, k: togglePlay,
-        ArrowRight: () => video.currentTime += 10,
-        ArrowLeft: () => video.currentTime -= 10,
-        m: () => mute.click(), f: () => fs.click(),
-      };
-      if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
-    };
-
-    // Ocultar controles tras 3 s sin actividad
-    let timer;
-    const wake = () => {
-      shell.classList.add('active');
-      clearTimeout(timer);
-      timer = setTimeout(() => !video.paused && shell.classList.remove('active'), 3000);
-    };
-    shell.onpointermove = wake;
-    shell.onpointerdown = wake;
-    wake();
-    return bar;
-  }
-  
   const save = () => {
     if (!ready || !started || session?.user.id !== viewer || !Number.isFinite(video.duration) || video.duration <= 0) return;
     const body = { positionSeconds: video.currentTime, durationSeconds: video.duration, completed: video.ended };
@@ -310,11 +240,12 @@ async function play(container, kind, item, progress, next, hasNext, version = re
   video.onended = save;
   video.onerror = () => message('No se pudo reproducir. Comprueba la conexión o vuelve a abrir el título. El navegador también puede rechazar el códec del archivo.');
   video.src = mediaUrl(source.streamUrl);
-  if (hasNext) button('Siguiente capítulo', container, next);
+
   stopVideo = () => {
     window.removeEventListener('pagehide', save);
     save();
     ready = false;
+    ui.destroy();
     video.pause();
     video.removeAttribute('src');
     video.load();
@@ -323,6 +254,7 @@ async function play(container, kind, item, progress, next, hasNext, version = re
   container.scrollIntoView({ block: 'nearest' });
   void video.play().catch(() => { });
 }
+
 login.onsubmit = async event => {
   event.preventDefault();
   const values = new FormData(login), submit = login.querySelector('button');
