@@ -6,17 +6,21 @@ const catalog = byId('catalog'), detail = byId('detail'), login = byId('login');
 const grid = byId('grid'), status = byId('status'), search = byId('search');
 let revision = 0, page = 0, pages = {}, saved = false, query = '', stopVideo;
 const covers = new Set();
+
+function fetchCover(image, done) {
+  return request(image.dataset.path, { raw: true }).then(r => r.blob()).then(blob => {
+    if (!image.isConnected || !blob.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(blob);
+    covers.add(url);
+    image.src = url;
+    done?.(url);
+  }).catch(() => { });
+}
 const observer = new IntersectionObserver(entries => {
   for (const entry of entries) {
     if (!entry.isIntersecting) continue;
-    const image = entry.target;
-    observer.unobserve(image);
-    void request(image.dataset.path, { raw: true }).then(r => r.blob()).then(blob => {
-      if (!image.isConnected || !blob.type.startsWith('image/')) return;
-      const url = URL.createObjectURL(blob);
-      covers.add(url);
-      image.src = url;
-    }).catch(() => { });
+    observer.unobserve(entry.target);
+    void fetchCover(entry.target);
   }
 }, { rootMargin: '250px' });
 
@@ -57,14 +61,19 @@ function clearGrid() {
 function card(item, kind) {
   const tile = button('', grid, () => openTitle(item, kind));
   tile.className = 'card';
-  const image = node('img', null, tile);
+  const thumb = node('div', null, tile);
+  thumb.className = 'thumb';
+  const image = node('img', null, thumb);
   image.className = 'cover';
   image.alt = '';
   if (item.posterUrl?.startsWith('/api/v1/')) {
     image.dataset.path = item.posterUrl.slice('/api/v1'.length);
     observer.observe(image);
-  }
+  } else thumb.classList.add('no-poster');
+  node('span', kind === 'series' ? 'Serie' : 'Película', thumb).className = 'badge';
+  node('span', null, thumb).className = 'play-mark';
   const label = node('div', null, tile);
+  label.className = 'label';
   node('strong', item.title, label);
   node('small', [kind === 'series' ? 'Serie' : 'Película', item.year].filter(Boolean).join(' · '), label);
 }
@@ -75,6 +84,8 @@ async function load(reset = true) {
   catalog.hidden = false;
   search.hidden = saved;
   byId('heading').textContent = saved ? 'Mi lista' : 'Biblioteca';
+  byId('library').setAttribute('aria-current', saved ? 'false' : 'page');
+  byId('favorites').setAttribute('aria-current', saved ? 'page' : 'false');
   const more = byId('more');
   more.hidden = true;
   if (reset) {
@@ -122,14 +133,34 @@ async function openTitle(item, kind) {
   if (version !== revision) return;
   catalog.hidden = true;
   detail.hidden = false;
+  window.scrollTo({ top: 0 });
   button('Volver', detail, () => load()).className = 'back';
-  node('h1', item.title, detail);
-  node('p', item.description, detail);
-  const actions = node('div', null, detail);
+
+  const hero = node('section', null, detail);
+  hero.className = 'hero';
+  const poster = node('div', null, hero);
+  poster.className = 'hero-poster thumb';
+  const image = node('img', null, poster);
+  image.className = 'cover';
+  image.alt = `Póster de ${item.title}`;
+  if (item.posterUrl?.startsWith('/api/v1/')) {
+    image.dataset.path = item.posterUrl.slice('/api/v1'.length);
+    void fetchCover(image, url => hero.style.setProperty('--poster', `url("${url}")`));
+  } else poster.classList.add('no-poster');
+
+  const info = node('div', null, hero);
+  info.className = 'hero-info';
+  const meta = node('div', null, info);
+  meta.className = 'meta';
+  for (const text of [kind === 'series' ? 'Serie' : 'Película', item.year].filter(Boolean)) node('span', String(text), meta);
+  node('h1', item.title, info);
+  node('p', item.description, info);
+  const actions = node('div', null, info);
   actions.className = 'actions';
-  const list = node('div', null, detail);
+
   const player = node('div', null, detail);
   player.className = 'player-slot';
+  const list = node('div', null, detail);
   const id = encodeURIComponent(item.id);
   const favorites = await request(kind === 'movies' ? '/me/favorites' : '/me/series-favorites');
   if (version !== revision) return;
@@ -145,15 +176,18 @@ async function openTitle(item, kind) {
     if (version !== revision) return;
     const progress = history.find(entry => entry.movieId === item.id);
     const position = resumeAt(progress);
-    button(position ? `Continuar en ${playbackTime(position)}` : 'Reproducir', actions, async () => {
+    const playButton = button(position ? `Continuar en ${playbackTime(position)}` : 'Reproducir', actions, async () => {
       const latest = await request('/me/progress');
       if (version === revision) await play(player, 'movies', item,
         latest.find(entry => entry.movieId === item.id), undefined, false, version);
-    }).className = 'primary';
+    });
+    playButton.className = 'primary';
+    actions.prepend(playButton);
     return;
   }
   const [seasons, episodes] = await Promise.all([request(`/series/${id}/seasons`), request(`/series/${id}/watch`)]);
   if (version !== revision) return;
+  let currentId;
   const select = node('select', null, actions);
   select.setAttribute('aria-label', 'Temporada');
   for (const season of seasons.filter(s => s.status === 'published')) {
@@ -162,6 +196,7 @@ async function openTitle(item, kind) {
   }
   const start = async episode => {
     if (version !== revision) return;
+    currentId = episode.id;
     select.value = episode.seasonId;
     renderEpisodes();
     await play(player, 'episodes', episode, await request(`/episodes/${encodeURIComponent(episode.id)}/progress`), async () => {
@@ -174,8 +209,11 @@ async function openTitle(item, kind) {
     list.className = 'episodes';
     for (const episode of episodes.filter(entry => entry.seasonId === select.value)) {
       const position = resumeAt(episode);
-      const marker = episode.completed ? ' · Visto' : position ? ` · ${playbackTime(position)}` : '';
-      button(`E${episode.number} · ${episode.title}${marker}`, list, () => start(episode));
+      const row = button('', list, () => start(episode));
+      row.className = 'episode' + (episode.id === currentId ? ' current' : '') + (episode.completed ? ' done' : '');
+      node('span', String(episode.number), row).className = 'num';
+      node('span', episode.title, row);
+      node('span', episode.completed ? 'Visto' : position ? `En ${playbackTime(position)}` : '', row).className = 'state';
     }
     if (!list.children.length) node('p', 'No hay capítulos publicados en esta temporada.', list);
   }
@@ -187,10 +225,12 @@ async function openTitle(item, kind) {
     if (position || ((last.completed || last.positionSeconds > 0) && next)) {
       const target = position ? last : next;
       select.value = target.seasonId;
-      button(
+      const resume = button(
         `Continuar · T${target.seasonNumber} E${target.number}${position ? ` · ${playbackTime(position)}` : ''}`,
         actions, () => start(target),
-      ).className = 'primary';
+      );
+      resume.className = 'primary';
+      actions.prepend(resume);
     }
   }
   select.onchange = renderEpisodes;
