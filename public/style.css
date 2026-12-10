@@ -1,9 +1,15 @@
 :root {
-    font: 16px system-ui;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: #f8f5f3;
     background: #100f12;
+    color-scheme: dark;
+    --bg: #100f12;
     --surface: #201e24;
-    --accent: #e53048
+    --line: #37343c;
+    --muted: #c6becb;
+    --accent: #e53048;
+    --accent-strong: #b91d35;
+    --radius: .9rem
 }
 
 * {
@@ -15,22 +21,45 @@
 }
 
 body {
-    margin: 0
+    margin: 0;
+    min-height: 100vh;
+    background:
+        radial-gradient(60rem 30rem at 85% -10%, rgba(229, 48, 72, .14), transparent 60%),
+        radial-gradient(50rem 25rem at -10% 0%, rgba(120, 90, 200, .10), transparent 60%),
+        var(--bg)
 }
 
+h1 {
+    margin: 0 0 .5rem;
+    font-size: clamp(1.9rem, 4.5vw, 3rem);
+    line-height: 1.08;
+    letter-spacing: -.02em
+}
+
+p {
+    color: var(--muted)
+}
+
+/* Cabecera */
 header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
     flex-wrap: wrap;
-    padding: 1.25rem max(5vw, 1rem);
-    border-bottom: 1px solid #37343c
+    padding: .9rem max(5vw, 1rem);
+    background: rgba(16, 15, 18, .78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(255, 255, 255, .06)
 }
 
 header strong {
     font-size: 1.35rem;
-    letter-spacing: .12em
+    letter-spacing: .14em
 }
 
 header span {
@@ -46,26 +75,65 @@ nav,
     flex-wrap: wrap
 }
 
+nav {
+    align-items: center;
+    gap: .25rem
+}
+
+nav button {
+    position: relative;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    padding: .5rem .85rem
+}
+
+nav button:hover {
+    background: rgba(255, 255, 255, .08);
+    color: #fff
+}
+
+nav button[aria-current="page"] {
+    color: #fff
+}
+
+nav button[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: .85rem;
+    right: .85rem;
+    bottom: .15rem;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent)
+}
+
 main {
     max-width: 1280px;
     margin: auto;
     padding: clamp(1rem, 4vw, 3rem)
 }
 
-h1 {
-    font-size: clamp(2rem, 5vw, 3.5rem);
-    line-height: 1.05
-}
-
+/* Controles base */
 button,
 input,
 select {
     font: inherit;
     border: 1px solid #504c57;
     border-radius: .7rem;
-    padding: .65rem .85rem;
+    padding: .65rem .95rem;
     color: inherit;
-    background: var(--surface)
+    background: var(--surface);
+    transition: background .15s, border-color .15s, transform .1s
+}
+
+input,
+select {
+    background: #17151b
+}
+
+input:focus {
+    border-color: #ff8796
 }
 
 button {
@@ -76,6 +144,10 @@ button:hover {
     background: #38343e
 }
 
+button:active:not(:disabled) {
+    transform: scale(.98)
+}
+
 button:disabled {
     opacity: .6;
     cursor: wait
@@ -83,91 +155,371 @@ button:disabled {
 
 :focus-visible {
     outline: 3px solid #ff8796;
-    outline-offset: 4px
+    outline-offset: 3px
 }
 
 label {
     display: grid;
-    gap: .45rem
-}
-
-#login {
-    max-width: 25rem;
-    margin: 6vh auto;
-    display: grid;
-    gap: 1rem
+    gap: .45rem;
+    color: var(--muted);
+    font-size: .92rem
 }
 
 #login button,
 .primary {
-    background: #b91d35
+    background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+    border-color: transparent;
+    color: #fff;
+    font-weight: 600
 }
 
+#login button:hover:not(:disabled),
+.primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #f2405a, #c9233c)
+}
+
+/* Aviso flotante */
 #status {
-    padding: 1rem;
+    position: fixed;
+    left: 50%;
+    bottom: 1.25rem;
+    z-index: 60;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(92vw, 34rem);
+    margin: 0;
+    padding: .85rem 1.15rem;
+    color: #fff;
     background: #2d2330;
-    border-radius: .7rem
+    border: 1px solid #4a3a50;
+    border-left: 4px solid var(--accent);
+    border-radius: .8rem;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .55);
+    animation: toast-in .25s ease
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 12px)
+    }
+}
+
+/* Login */
+#login {
+    max-width: 26rem;
+    margin: 8vh auto;
+    padding: clamp(1.5rem, 5vw, 2.25rem);
+    display: grid;
+    gap: 1rem;
+    background: rgba(32, 30, 36, .8);
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .5)
+}
+
+#login h1 {
+    font-size: clamp(1.8rem, 6vw, 2.3rem);
+    margin: 0 0 .5rem
+}
+
+#login button {
+    padding: .8rem
+}
+
+/* Catálogo */
+#catalog>h1 {
+    margin-bottom: 1.25rem
+}
+
+#search {
+    margin-bottom: 1.25rem
+}
+
+#search label {
+    flex: 1 1 18rem
+}
+
+#search input {
+    width: 100%
 }
 
 #grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(10rem, 45%), 1fr));
-    gap: 1rem;
-    margin: 1.5rem 0
+    grid-template-columns: repeat(auto-fill, minmax(min(11rem, 45%), 1fr));
+    gap: 1.4rem 1rem;
+    margin: 1.25rem 0
 }
 
+/* Tarjetas */
 .card {
-    overflow: hidden;
-    text-align: left;
-    padding: 0;
     display: grid;
-    align-content: start
+    gap: .65rem;
+    align-content: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    border-radius: var(--radius);
+    transition: transform .2s ease
 }
 
-.card div {
-    padding: .8rem
+.card:hover {
+    background: none;
+    transform: translateY(-4px)
+}
+
+.thumb {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 2/3;
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .45)
 }
 
 .cover {
+    display: block;
     width: 100%;
-    aspect-ratio: 2/3;
-    background: #292630;
+    height: 100%;
     object-fit: cover;
-    display: block
+    transition: transform .35s ease
+}
+
+.cover:not([src]) {
+    background: linear-gradient(110deg, #221f27 30%, #2e2b35 50%, #221f27 70%) 0 0/200% 100%;
+    animation: shimmer 1.4s linear infinite
+}
+
+.no-poster {
+    background: linear-gradient(135deg, #2a2730, #1a181f)
+}
+
+.no-poster .cover {
+    display: none
+}
+
+@keyframes shimmer {
+    to {
+        background-position: -200% 0
+    }
+}
+
+.card:hover .cover {
+    transform: scale(1.06)
+}
+
+.thumb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 45%, rgba(0, 0, 0, .7));
+    opacity: 0;
+    transition: opacity .25s;
+    pointer-events: none
+}
+
+.card:hover .thumb::after,
+.card:focus-visible .thumb::after {
+    opacity: 1
+}
+
+.badge {
+    position: absolute;
+    top: .5rem;
+    left: .5rem;
+    z-index: 1;
+    padding: .15rem .55rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 600;
+    letter-spacing: .03em;
+    background: rgba(0, 0, 0, .65);
+    backdrop-filter: blur(6px)
+}
+
+.play-mark {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    z-index: 1;
+    width: 3.2rem;
+    height: 3.2rem;
+    border-radius: 50%;
+    background: rgba(229, 48, 72, .92);
+    opacity: 0;
+    transform: scale(.8);
+    transition: opacity .25s, transform .25s
+}
+
+.play-mark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    clip-path: polygon(40% 30%, 40% 70%, 72% 50%)
+}
+
+.card:hover .play-mark,
+.card:focus-visible .play-mark {
+    opacity: 1;
+    transform: scale(1)
+}
+
+.label {
+    display: grid;
+    gap: .1rem;
+    padding: 0 .15rem
+}
+
+.label strong {
+    font-size: .95rem;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden
 }
 
 small {
     display: block;
-    color: #c6becb;
-    margin-top: .35rem
+    color: var(--muted);
+    margin-top: .2rem
 }
 
-video {
-    width: 100%;
-    max-height: 70vh;
-    background: #000;
-    border-radius: 1rem;
-    margin: 1rem 0
+#more {
+    display: block;
+    margin: 1.5rem auto 0;
+    padding-inline: 2rem
 }
 
-#detail p {
+/* Detalle */
+#detail {
+    display: grid;
+    gap: 1.25rem
+}
+
+.back {
+    justify-self: start
+}
+
+.hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(150px, 240px) 1fr;
+    gap: clamp(1rem, 3vw, 2.5rem);
+    align-items: end;
+    padding: clamp(1rem, 3vw, 2rem);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 1.25rem
+}
+
+.hero::before {
+    content: "";
+    position: absolute;
+    inset: -2rem;
+    z-index: -2;
+    background: var(--poster) center/cover;
+    filter: blur(40px) saturate(1.3);
+    opacity: .4;
+    transform: scale(1.1)
+}
+
+.hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(16, 15, 18, .85), rgba(16, 15, 18, .3))
+}
+
+.hero-poster {
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .6)
+}
+
+.hero-poster::after {
+    display: none
+}
+
+.hero-info {
+    display: grid;
+    gap: .6rem;
+    align-content: end
+}
+
+.hero-info h1 {
+    margin: 0
+}
+
+.hero-info p {
     max-width: 70ch;
-    line-height: 1.6
+    margin: 0;
+    line-height: 1.65;
+    color: #e4dde8
 }
 
+.meta {
+    display: flex;
+    gap: .4rem;
+    flex-wrap: wrap
+}
+
+.meta span {
+    padding: .15rem .7rem;
+    border-radius: 999px;
+    font-size: .8rem;
+    background: rgba(255, 255, 255, .12)
+}
+
+.actions {
+    align-items: center;
+    margin-top: .5rem
+}
+
+.player-slot:empty {
+    display: none
+}
+
+/* Episodios */
 .episodes {
     display: grid;
-    gap: .55rem;
-    margin-top: 1rem
+    gap: .5rem
 }
 
-.episodes button {
+.episode {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr auto;
+    align-items: center;
+    gap: .75rem;
+    padding: .85rem 1rem;
     text-align: left
 }
 
+.episode .num {
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums
+}
+
+.episode .state {
+    font-size: .8rem;
+    color: var(--muted)
+}
+
+.episode.done .state {
+    color: #7ee2a8
+}
+
+.episode.current {
+    border-color: var(--accent);
+    background: #2f2430
+}
+
 /* ==========================================================
-   Reproductor (player.js)
-   Todo está acotado a .player para no tocar el resto de la UI
+   Reproductor (player.js) - todo acotado a .player
    ========================================================== */
 
 .player {
@@ -201,19 +553,14 @@ video {
     height: 100%
 }
 
-/* Anula la regla global de video dentro del reproductor */
 .player video {
     display: block;
     width: 100%;
     height: 100%;
-    max-height: none;
-    margin: 0;
-    border-radius: 0;
-    object-fit: contain;
-    background: #000
+    background: #000;
+    object-fit: contain
 }
 
-/* Capas de controles */
 .player .ui {
     position: absolute;
     left: 0;
@@ -255,7 +602,6 @@ video {
     font-size: .85rem
 }
 
-/* Botones de icono (anulan el estilo global de button) */
 .player .pbtn {
     display: grid;
     place-items: center;
@@ -310,7 +656,6 @@ video {
     pointer-events: none
 }
 
-/* Barra de progreso */
 .player .progress-row {
     display: flex;
     align-items: center;
@@ -397,7 +742,6 @@ video {
     font-variant-numeric: tabular-nums
 }
 
-/* Fila de botones */
 .player .bar {
     display: flex;
     align-items: center;
@@ -426,7 +770,6 @@ video {
     color: #ddd
 }
 
-/* Volumen (anula el estilo global de input) */
 .player .vol {
     display: flex;
     align-items: center
@@ -470,7 +813,6 @@ video {
     background: #fff
 }
 
-/* Menú de velocidad */
 .player .menu-wrap {
     position: relative
 }
@@ -510,7 +852,6 @@ video {
     content: "✓ "
 }
 
-/* Spinner de carga */
 .player .spinner {
     position: absolute;
     inset: 0;
@@ -538,6 +879,18 @@ video {
 }
 
 @media (max-width: 640px) {
+    #grid {
+        gap: 1rem .75rem
+    }
+
+    .hero {
+        grid-template-columns: 1fr;
+        align-items: start
+    }
+
+    .hero-poster {
+        width: min(55%, 180px)
+    }
 
     .player .bar-title,
     .player .vol-range {
@@ -565,8 +918,9 @@ video {
 
 @media (prefers-reduced-motion: reduce) {
 
-    .player *,
-    .player {
+    *,
+    *::before,
+    *::after {
         transition: none !important;
         animation-duration: 2s !important
     }
