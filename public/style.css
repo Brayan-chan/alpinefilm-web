@@ -165,63 +165,409 @@ video {
     text-align: left
 }
 
+/* ==========================================================
+   Reproductor (player.js)
+   Todo está acotado a .player para no tocar el resto de la UI
+   ========================================================== */
+
 .player {
+    --p-accent: var(--accent);
     position: relative;
-    background: #000;
-    border-radius: 12px;
-    overflow: hidden;
-}
-
-.player video {
+    aspect-ratio: 16 / 9;
     width: 100%;
-    display: block;
-    max-height: 80vh;
-}
-
-.controls {
-    position: absolute;
-    inset: auto 0 0 0;
-    display: flex;
-    align-items: center;
-    gap: .6rem;
-    padding: 2rem 1rem .75rem;
-    background: linear-gradient(transparent, rgba(0, 0, 0, .85));
-    opacity: 0;
-    transition: opacity .25s;
-}
-
-.player.active .controls,
-.player:focus-within .controls {
-    opacity: 1;
-}
-
-.player:not(.active) {
-    cursor: none;
-}
-
-.controls input[type=range]:first-of-type {
-    flex: 1;
-}
-
-.controls button {
-    background: none;
-    border: 0;
-    color: #fff;
-    font-size: 1.2rem;
-    cursor: pointer;
-}
-
-.controls input[type=range] {
-    accent-color: #e50914;
-}
-
-.player:fullscreen {
-    display: flex;
-    align-items: center;
+    margin: 1rem 0;
     background: #000;
+    border-radius: 1rem;
+    overflow: hidden;
+    color: #fff;
+    outline: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent
 }
 
-.player:fullscreen video {
-    max-height: 100vh;
+.player:focus-visible {
+    outline: 3px solid #ff8796;
+    outline-offset: 4px
+}
+
+.player.idle {
+    cursor: none
+}
+
+.player.is-fs {
+    border-radius: 0;
+    aspect-ratio: auto;
+    margin: 0;
+    height: 100%
+}
+
+/* Anula la regla global de video dentro del reproductor */
+.player video {
+    display: block;
+    width: 100%;
     height: 100%;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    object-fit: contain;
+    background: #000
+}
+
+/* Capas de controles */
+.player .ui {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    opacity: 1;
+    transition: opacity .3s ease
+}
+
+.player.idle .ui {
+    opacity: 0;
+    pointer-events: none
+}
+
+.player .top {
+    top: 0;
+    padding: 1rem 1.25rem 3rem;
+    background: linear-gradient(rgba(0, 0, 0, .75), transparent)
+}
+
+.player .bottom {
+    bottom: 0;
+    padding: 4rem 1.25rem .75rem;
+    background: linear-gradient(transparent, rgba(0, 0, 0, .85))
+}
+
+.player .ptitle {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem
+}
+
+.player .ptitle strong {
+    font-size: clamp(1rem, 2vw, 1.5rem)
+}
+
+.player .ptitle span {
+    color: #c6becb;
+    font-size: .85rem
+}
+
+/* Botones de icono (anulan el estilo global de button) */
+.player .pbtn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+    transition: transform .15s ease
+}
+
+.player .pbtn:hover {
+    background: none;
+    transform: scale(1.15)
+}
+
+.player .pbtn svg {
+    width: 28px;
+    height: 28px
+}
+
+.player .pbtn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px
+}
+
+.player .center-play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    z-index: 1;
+    width: 84px;
+    height: 84px;
+    background: rgba(0, 0, 0, .55);
+    border: 2px solid rgba(255, 255, 255, .8)
+}
+
+.player .center-play:hover {
+    background: rgba(0, 0, 0, .7)
+}
+
+.player .center-play svg {
+    width: 46px;
+    height: 46px
+}
+
+.player.idle .center-play {
+    opacity: 0;
+    pointer-events: none
+}
+
+/* Barra de progreso */
+.player .progress-row {
+    display: flex;
+    align-items: center;
+    gap: .9rem
+}
+
+.player .track {
+    position: relative;
+    flex: 1;
+    height: 5px;
+    background: rgba(255, 255, 255, .3);
+    border-radius: 3px;
+    cursor: pointer;
+    touch-action: none;
+    transition: height .12s ease
+}
+
+.player .track::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0
+}
+
+.player .track:hover {
+    height: 8px
+}
+
+.player .buf,
+.player .fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-radius: 3px
+}
+
+.player .buf {
+    background: rgba(255, 255, 255, .35)
+}
+
+.player .fill {
+    background: var(--p-accent)
+}
+
+.player .knob {
+    position: absolute;
+    right: -7px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--p-accent);
+    transform: translateY(-50%) scale(0);
+    transition: transform .12s ease
+}
+
+.player .track:hover .knob {
+    transform: translateY(-50%) scale(1)
+}
+
+.player .tip {
+    position: absolute;
+    bottom: 18px;
+    transform: translateX(-50%);
+    padding: .2rem .5rem;
+    border-radius: 4px;
+    background: rgba(20, 20, 20, .95);
+    font-size: .8rem;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .1s
+}
+
+.player .track:hover .tip {
+    opacity: 1
+}
+
+.player .remaining {
+    min-width: 3.8rem;
+    text-align: right;
+    font-size: .9rem;
+    font-variant-numeric: tabular-nums
+}
+
+/* Fila de botones */
+.player .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .25rem
+}
+
+.player .group {
+    display: flex;
+    align-items: center;
+    gap: .25rem
+}
+
+.player .group.grow {
+    flex: 1;
+    justify-content: center;
+    min-width: 0
+}
+
+.player .bar-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .95rem;
+    color: #ddd
+}
+
+/* Volumen (anula el estilo global de input) */
+.player .vol {
+    display: flex;
+    align-items: center
+}
+
+.player .vol-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 0;
+    height: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    opacity: 0;
+    cursor: pointer;
+    background: linear-gradient(to right, #fff var(--v, 100%), rgba(255, 255, 255, .3) var(--v, 100%));
+    transition: width .2s ease, opacity .2s ease, margin .2s ease
+}
+
+.player .vol:hover .vol-range,
+.player .vol:focus-within .vol-range {
+    width: 90px;
+    opacity: 1;
+    margin: 0 .5rem 0 .25rem
+}
+
+.player .vol-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff
+}
+
+.player .vol-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff
+}
+
+/* Menú de velocidad */
+.player .menu-wrap {
+    position: relative
+}
+
+.player .menu {
+    position: absolute;
+    right: 0;
+    bottom: 54px;
+    display: flex;
+    flex-direction: column;
+    min-width: 120px;
+    padding: .35rem;
+    background: rgba(20, 20, 20, .96);
+    border: 1px solid rgba(255, 255, 255, .15);
+    border-radius: .7rem
+}
+
+.player .menu-item {
+    padding: .5rem .8rem;
+    text-align: left;
+    border: 0;
+    border-radius: .5rem;
+    background: none;
+    color: #ddd
+}
+
+.player .menu-item:hover {
+    background: rgba(255, 255, 255, .12)
+}
+
+.player .menu-item.on {
+    color: #fff;
+    font-weight: 700
+}
+
+.player .menu-item.on::before {
+    content: "✓ "
+}
+
+/* Spinner de carga */
+.player .spinner {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    z-index: 1;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 4px solid rgba(255, 255, 255, .25);
+    border-top-color: var(--p-accent);
+    animation: player-spin .8s linear infinite;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s
+}
+
+.player.loading .spinner {
+    opacity: 1
+}
+
+@keyframes player-spin {
+    to {
+        transform: rotate(360deg)
+    }
+}
+
+@media (max-width: 640px) {
+
+    .player .bar-title,
+    .player .vol-range {
+        display: none
+    }
+
+    .player .pbtn {
+        width: 40px;
+        height: 40px
+    }
+
+    .player .center-play {
+        width: 68px;
+        height: 68px
+    }
+
+    .player .top {
+        padding: .75rem
+    }
+
+    .player .bottom {
+        padding: 3rem .75rem .5rem
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .player *,
+    .player {
+        transition: none !important;
+        animation-duration: 2s !important
+    }
 }
