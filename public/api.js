@@ -12,12 +12,12 @@ export function mediaUrl(path) {
   return url.href;
 }
 
-export async function request(path, { method = 'GET', body, raw = false, retry = true } = {}) {
+export async function request(path, { method = 'GET', body, raw = false, retry = true, keepalive = false } = {}) {
   const credentials = session;
   let response;
   try {
     response = await fetch(mediaUrl('/api/v1' + path), {
-      method, redirect: 'error', signal: AbortSignal.timeout(20000),
+      method, keepalive, redirect: 'error', signal: AbortSignal.timeout(20000),
       headers: {
         ...(credentials ? { Authorization: 'Bearer ' + credentials.accessToken } : {}),
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -36,7 +36,7 @@ export async function request(path, { method = 'GET', body, raw = false, retry =
       await refreshing;
     }
     if (!session) throw new Error('Vuelve a iniciar sesión.');
-    return request(path, { method, body, raw, retry: false });
+    return request(path, { method, body, raw, keepalive, retry: false });
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
