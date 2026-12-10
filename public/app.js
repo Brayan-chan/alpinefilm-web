@@ -203,14 +203,12 @@ async function play(container, kind, item, progress, next, hasNext, version = re
   if (version !== revision || ticket !== playbackRequest) return;
   stopVideo?.();
   container.replaceChildren();
-  const video = node('video', null, container);
   const shell = node('div', null, container);
   shell.className = 'player';
   const video = node('video', null, shell);
   video.controls = false;
   video.playsInline = true;
-  const bar = buildControls(shell, video, { next, hasNext });
-  video.playsInline = true;
+  buildControls(shell, video, { next, hasNext });
   let lastSaved = 0, ready = false, started = false;
   const viewer = session?.user.id;
   let writes = Promise.resolve();
