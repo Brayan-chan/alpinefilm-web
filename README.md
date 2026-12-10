@@ -20,3 +20,6 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
 ```
 
 Para este flujo añade también `http://127.0.0.1:4173` a los orígenes autorizados.
+
+socat TCP4-LISTEN:3001,b
+ind=127.0.0.1,reuseaddr,fork TCP4:LA_IP_TAILSCALE:3000
