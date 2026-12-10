@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <title>AlpineFilm</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header><strong>ALPINE<span>FILM</span></strong><nav id="nav" hidden>
+    <button id="library">Biblioteca</button><button id="favorites">Mi lista</button>
+    <button id="logout">Cerrar sesión</button>
+  </nav></header>
+  <main>
+    <p id="status" role="status" hidden></p>
+    <form id="login">
+      <h1>Tu cine, en casa.</h1>
+      <label>Usuario<input name="username" autocomplete="username" required></label>
+      <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+      <button>Entrar</button>
+    </form>
+    <section id="catalog" hidden>
+      <h1 id="heading">Biblioteca</h1>
+      <form id="search"><label>Buscar películas y series<input name="query" type="search" maxlength="200"></label><button>Buscar</button></form>
+      <div id="grid"></div><button id="more" hidden>Ver más</button>
+    </section>
+    <section id="detail" hidden></section>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

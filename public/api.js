@@ -1,0 +1,51 @@
+import { apiBase } from './config.js';
+
+export let session;
+let refreshing;
+export function setSession(value) { session = value; }
+
+export function mediaUrl(path) {
+  const url = new URL(path, apiBase);
+  if (url.origin !== new URL(apiBase).origin || !url.pathname.startsWith('/api/v1/')) {
+    throw new Error('La API devolvió una ruta de contenido inválida.');
+  }
+  return url.href;
+}
+
+export async function request(path, { method = 'GET', body, raw = false, retry = true } = {}) {
+  const credentials = session;
+  let response;
+  try {
+    response = await fetch(mediaUrl('/api/v1' + path), {
+      method, redirect: 'error', signal: AbortSignal.timeout(20000),
+      headers: {
+        ...(credentials ? { Authorization: 'Bearer ' + credentials.accessToken } : {}),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('No se pudo llegar a Alpine. Comprueba Tailscale, HTTPS y el permiso de red del navegador.');
+  }
+  if (response.status === 401 && credentials && retry) {
+    if (session === credentials) {
+      refreshing ??= request('/auth/refresh', {
+        method: 'POST', body: { refreshToken: credentials.refreshToken }, retry: false,
+      }).then(next => { if (session === credentials) setSession(next); })
+        .finally(() => { refreshing = undefined; });
+      await refreshing;
+    }
+    if (!session) throw new Error('Vuelve a iniciar sesión.');
+    return request(path, { method, body, raw, retry: false });
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    const error = new Error(payload?.error?.message ?? `Error HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  if (raw) return response;
+  if (response.status === 204) return;
+  const payload = await response.json();
+  return payload.meta ? payload : payload.data;
+}
