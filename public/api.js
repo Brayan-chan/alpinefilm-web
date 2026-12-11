@@ -2,7 +2,46 @@ import { apiBase } from './config.js';
 
 export let session;
 let refreshing;
-export function setSession(value) { session = value; }
+const storageKey = `alpinefilm:refresh:${apiBase}`;
+
+function storedToken() {
+  try { return localStorage.getItem(storageKey); }
+  catch { return null; }
+}
+
+export function setSession(value) {
+  session = value;
+  try {
+    if (value) localStorage.setItem(storageKey, value.refreshToken);
+    else localStorage.removeItem(storageKey);
+  } catch { /* Playback can still work for the current visit. */ }
+}
+
+export function restoreSession(fallback) {
+  if (!refreshing) {
+    const current = session;
+    const stored = storedToken();
+    const refresh = async () => {
+      if (session !== current) return session;
+      const token = storedToken() ?? (stored ? null : fallback);
+      if (!token) return;
+      try {
+        const next = await request('/auth/refresh', {
+          method: 'POST', body: { refreshToken: token }, retry: false,
+        });
+        if (session === current && (!stored || storedToken() === token)) setSession(next);
+        return session;
+      } catch (error) {
+        if (error.status === 401 && session === current && (!stored || storedToken() === token)) setSession(undefined);
+        throw error;
+      }
+    };
+    refreshing = (navigator.locks
+      ? navigator.locks.request(storageKey, refresh)
+      : refresh()).finally(() => { refreshing = undefined; });
+  }
+  return refreshing;
+}
 
 export function mediaUrl(path) {
   const url = new URL(path, apiBase);
@@ -28,13 +67,7 @@ export async function request(path, { method = 'GET', body, raw = false, retry =
     throw new Error('No se pudo llegar a Alpine. Comprueba Tailscale, HTTPS y el permiso de red del navegador.');
   }
   if (response.status === 401 && credentials && retry) {
-    if (session === credentials) {
-      refreshing ??= request('/auth/refresh', {
-        method: 'POST', body: { refreshToken: credentials.refreshToken }, retry: false,
-      }).then(next => { if (session === credentials) setSession(next); })
-        .finally(() => { refreshing = undefined; });
-      await refreshing;
-    }
+    if (session === credentials) await restoreSession(credentials.refreshToken);
     if (!session) throw new Error('Vuelve a iniciar sesión.');
     return request(path, { method, body, raw, keepalive, retry: false });
   }
