@@ -1,4 +1,4 @@
-import { request, mediaUrl, session, setSession } from './api.js';
+import { request, mediaUrl, session, setSession, restoreSession } from './api.js';
 import { createPlayer } from './player.js';
 
 const byId = id => document.getElementById(id);
@@ -297,13 +297,13 @@ async function play(container, kind, item, progress, next, hasNext, version = re
 
 login.onsubmit = async event => {
   event.preventDefault();
-  const values = new FormData(login), submit = login.querySelector('button');
+  const submit = login.querySelector('button');
   submit.disabled = true;
   message('Conectando con Alpine…');
   try {
     setSession(await request('/auth/login', {
       method: 'POST', body: {
-        username: values.get('username'), password: values.get('password'),
+        username: byId('username').value, password: byId('password').value,
       }
     }));
     login.reset();
@@ -337,3 +337,24 @@ byId('logout').onclick = async () => {
   message();
   await revoke.catch(() => { });
 };
+
+async function initializeSession() {
+  const url = new URL(location.href);
+  if (url.searchParams.has('username') || url.searchParams.has('password')) {
+    url.searchParams.delete('username');
+    url.searchParams.delete('password');
+    history.replaceState(history.state, '', url);
+  }
+  try {
+    if (await restoreSession()) {
+      byId('nav').hidden = false;
+      await load();
+    }
+  } catch (error) {
+    if (error.status !== 401) message(error.message);
+  } finally {
+    login.hidden = !!session;
+  }
+}
+
+void initializeSession();
