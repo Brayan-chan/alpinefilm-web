@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="form-action 'none'; object-src 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark">
   <title>AlpineFilm</title>
@@ -15,10 +16,10 @@
   </nav></header>
   <main>
     <p id="status" role="status" hidden></p>
-    <form id="login">
+    <form id="login" method="post" hidden>
       <h1>Tu cine, en casa.</h1>
-      <label>Usuario<input name="username" autocomplete="username" required></label>
-      <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+      <label>Usuario<input id="username" autocomplete="username" required></label>
+      <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
       <button>Entrar</button>
     </form>
     <section id="catalog" hidden>
